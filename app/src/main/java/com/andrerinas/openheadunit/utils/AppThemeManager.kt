@@ -34,7 +34,7 @@ class AppThemeManager(
     private var isFirstSensorReading = true
     private var isSensorRegistered = false
     private var isObserverRegistered = false
-    private var isCarSignalObserverRegistered = false
+    private val carIllumination = CarIlluminationMonitor { update(debounce = false) }
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -51,14 +51,6 @@ class AppThemeManager(
     private val brightnessObserver = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
             update()
-        }
-    }
-
-    // Car ILL+ is a binary signal already debounced by the car hardware, so emit
-    // immediately instead of going through the 2s sensor-noise debounce.
-    private val carSignalObserver = object : ContentObserver(handler) {
-        override fun onChange(selfChange: Boolean) {
-            update(debounce = false)
         }
     }
 
@@ -100,10 +92,7 @@ class AppThemeManager(
             context.contentResolver.unregisterContentObserver(brightnessObserver)
             isObserverRegistered = false
         }
-        if (isCarSignalObserverRegistered) {
-            context.contentResolver.unregisterContentObserver(carSignalObserver)
-            isCarSignalObserverRegistered = false
-        }
+        carIllumination.stop()
         handler.removeCallbacks(debounceRunnable)
     }
 
@@ -143,20 +132,8 @@ class AppThemeManager(
             }
         }
 
-        if (theme == Settings.AppTheme.CAR_SIGNAL) {
-            if (!isCarSignalObserverRegistered) {
-                context.contentResolver.registerContentObserver(
-                    SystemSettings.System.getUriFor("car_mode"),
-                    false, carSignalObserver
-                )
-                isCarSignalObserverRegistered = true
-            }
-        } else {
-            if (isCarSignalObserverRegistered) {
-                context.contentResolver.unregisterContentObserver(carSignalObserver)
-                isCarSignalObserverRegistered = false
-            }
-        }
+        if (theme == Settings.AppTheme.CAR_SIGNAL) carIllumination.start()
+        else carIllumination.stop()
     }
 
     /**
@@ -204,16 +181,7 @@ class AppThemeManager(
                 }
             }
             Settings.AppTheme.CAR_SIGNAL -> {
-                val carMode = try {
-                    SystemSettings.System.getInt(context.contentResolver, "car_mode")
-                } catch (_: Exception) { -1 }
-                if (carMode >= 0) {
-                    isNight = carMode != 0
-                    AppLog.d("AppThemeManager: CAR_SIGNAL car_mode=$carMode isNight=$isNight")
-                } else {
-                    AppLog.w("AppThemeManager: CAR_SIGNAL key 'car_mode' not present; treating as day")
-                    isNight = lastEmittedNight ?: false
-                }
+                isNight = carIllumination.value ?: lastEmittedNight ?: false
             }
             Settings.AppTheme.AUTO_SUNRISE -> {
                 nightModeCalculator = NightMode(settings, true)

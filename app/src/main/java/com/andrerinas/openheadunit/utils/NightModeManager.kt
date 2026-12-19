@@ -35,7 +35,7 @@ class NightModeManager(
     private var isFirstSensorReading = true
     private var isSensorRegistered = false
     private var isObserverRegistered = false
-    private var isCarSignalObserverRegistered = false
+    private val carIllumination = CarIlluminationMonitor { update(debounce = false) }
     
     private val handler = Handler(Looper.getMainLooper())
 
@@ -53,16 +53,6 @@ class NightModeManager(
     private val brightnessObserver = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
             update()
-        }
-    }
-
-    // Separate observer instance for the car-signal key so unregister doesn't
-    // accidentally remove the brightness observer when switching modes.
-    // Car ILL+ is a binary signal already debounced by the car hardware, so emit
-    // immediately instead of going through the 2s sensor-noise debounce.
-    private val carSignalObserver = object : ContentObserver(handler) {
-        override fun onChange(selfChange: Boolean) {
-            update(debounce = false)
         }
     }
 
@@ -107,10 +97,7 @@ class NightModeManager(
             context.contentResolver.unregisterContentObserver(brightnessObserver)
             isObserverRegistered = false
         }
-        if (isCarSignalObserverRegistered) {
-            context.contentResolver.unregisterContentObserver(carSignalObserver)
-            isCarSignalObserverRegistered = false
-        }
+        carIllumination.stop()
         handler.removeCallbacks(debounceRunnable)
     }
 
@@ -163,22 +150,8 @@ class NightModeManager(
             }
         }
 
-        // 3. Car Headlight Signal Observer (Settings.System.car_mode: 0 = day, 1 = night)
-        if (settings.nightMode == Settings.NightMode.CAR_SIGNAL) {
-            if (!isCarSignalObserverRegistered) {
-                context.contentResolver.registerContentObserver(
-                    SystemSettings.System.getUriFor("car_mode"),
-                    false,
-                    carSignalObserver
-                )
-                isCarSignalObserverRegistered = true
-            }
-        } else {
-            if (isCarSignalObserverRegistered) {
-                context.contentResolver.unregisterContentObserver(carSignalObserver)
-                isCarSignalObserverRegistered = false
-            }
-        }
+        if (settings.nightMode == Settings.NightMode.CAR_SIGNAL) carIllumination.start()
+        else carIllumination.stop()
     }
 
     // Made public so Service can force an update
@@ -225,18 +198,7 @@ class NightModeManager(
                 }
             }
             Settings.NightMode.CAR_SIGNAL -> {
-                // Many Chinese aftermarket head units (e.g. OLEDPRO) expose the car's
-                // ILL+ headlight signal as Settings.System.car_mode (0 = day, 1 = night).
-                val carMode = try {
-                    SystemSettings.System.getInt(context.contentResolver, "car_mode")
-                } catch (_: Exception) { -1 }
-                if (carMode >= 0) {
-                    isNight = carMode != 0
-                    AppLog.d("NightModeManager: CAR_SIGNAL car_mode=$carMode isNight=$isNight")
-                } else {
-                    AppLog.w("NightModeManager: CAR_SIGNAL key 'car_mode' not present; keeping previous state")
-                    isNight = lastEmittedValue ?: false
-                }
+                isNight = carIllumination.value ?: lastEmittedValue ?: false
             }
             // Delegate to standard calculator for other modes (Auto, Day, Night, Manual)
             else -> {
