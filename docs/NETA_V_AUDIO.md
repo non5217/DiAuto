@@ -6,6 +6,11 @@ With the Neta V sound balance centered, the car's DSP sends that channel to
 the front-right and rear-right speakers. The Assistant keeps its usual routing
 when Android Auto reports an active voice session.
 
+To build the locally signed debug APK using the original package name and the
+DiAuto label, run `gradlew :app:assembleGithubDebug -PmainPackage`. This build
+requires uninstalling an installation signed with a different key. Back up
+settings before replacing it. The default debug build retains its separate ID.
+
 The Android Auto speech channel is 16 kHz mono PCM16. In regular playback,
 DiAuto opens a stereo `AudioTrack` for that channel and expands each sample to
 `(left=0, right=sample)`. In Static Audio Focus mode, its shared stereo mixer

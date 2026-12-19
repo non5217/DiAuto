@@ -161,8 +161,10 @@ android {
         }
 
         getByName("debug") {
-            applicationIdSuffix = ".bydhudtest"
-            versionNameSuffix = "-hud-test"
+            if (!providers.gradleProperty("mainPackage").isPresent) {
+                applicationIdSuffix = ".bydhudtest"
+                versionNameSuffix = "-hud-test"
+            }
         }
     }
 
