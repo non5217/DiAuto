@@ -306,6 +306,8 @@ internal class AapAudio(
             else -> 0
         }
         val gain = (1.0f + (offset / 100.0f)).coerceIn(0.0f, 2.0f)
+        val rightOnly = settings.navigationRightOnly && channel == Channel.ID_AU1 && !assistantActive &&
+            config.numberOfChannels == 1 && config.numberOfBits == 16
 
         // Voice and Navigation benefit from lower latency. Cap the multiplier for those channels.
         val effectiveMultiplier = if (channel == Channel.ID_AUD) {
@@ -314,9 +316,11 @@ internal class AapAudio(
             audioLatencyMultiplier.coerceAtMost(4)
         }
 
-        AppLog.i("AudioDecoder.start: channel=$channel, stream=$stream, gain=$gain, sampleRate=${config.sampleRate}, numberOfBits=${config.numberOfBits}, numberOfChannels=${config.numberOfChannels}, isAac=$useAacAudio, latencyMultiplier=$effectiveMultiplier, queueCapacity=$audioQueueCapacity, attachHwDspEqualizer=$attachHwDspEqualizer")
+        AppLog.i("AudioDecoder.start: channel=$channel, stream=$stream, gain=$gain, rightOnly=$rightOnly, sampleRate=${config.sampleRate}, numberOfBits=${config.numberOfBits}, numberOfChannels=${config.numberOfChannels}, isAac=$useAacAudio, latencyMultiplier=$effectiveMultiplier, queueCapacity=$audioQueueCapacity, attachHwDspEqualizer=$attachHwDspEqualizer")
         if (route != null) AppLog.i("AapAudio: ${Channel.name(channel)} for the car's sliders: usage=${route.usage} streamType=${route.legacyStream ?: "-"} (DiLink $dilink)")
-        audioDecoder.start(channel, stream, config.sampleRate, config.numberOfBits, config.numberOfChannels, useAacAudio, gain, effectiveMultiplier, audioQueueCapacity, staticAudioFocus, attachHwDspEqualizer, route?.usage, route?.contentType, route?.legacyStream)
+        val usage = if (rightOnly) android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE else route?.usage
+        val contentType = if (rightOnly) android.media.AudioAttributes.CONTENT_TYPE_SPEECH else route?.contentType
+        audioDecoder.start(channel, stream, config.sampleRate, config.numberOfBits, config.numberOfChannels, useAacAudio, gain, effectiveMultiplier, audioQueueCapacity, staticAudioFocus, attachHwDspEqualizer, usage, contentType, if (rightOnly) null else route?.legacyStream, rightOnly)
         onAudioPlaybackStarted(channel)
     }
 
@@ -411,9 +415,10 @@ internal class AapAudio(
     fun onVoiceSessionChanged(active: Boolean) {
         if (assistantActive == active) return
         assistantActive = active
-        if (!carVolumeGroups || !CarVolumeGroups.speechRouteChanges(Build.VERSION.SDK_INT, carNaviStream, carVoiceStream, dilink)) return
+        val routeChanges = carVolumeGroups && CarVolumeGroups.speechRouteChanges(Build.VERSION.SDK_INT, carNaviStream, carVoiceStream, dilink)
+        if (!routeChanges && !settings.navigationRightOnly) return
         if (audioDecoder.getTrack(Channel.ID_AU1) != null) {
-            AppLog.i("AapAudio: voice session ${if (active) "started" else "ended"} - rebuilding the speech track for the ${if (active) "Voice" else "Navi"} slider")
+            AppLog.i("AapAudio: voice session ${if (active) "started" else "ended"} - rebuilding the speech track")
             audioDecoder.stop(Channel.ID_AU1)
         }
     }

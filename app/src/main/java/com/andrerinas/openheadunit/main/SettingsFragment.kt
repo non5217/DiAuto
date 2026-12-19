@@ -107,6 +107,7 @@ class SettingsFragment : Fragment() {
     private var pendingMusicViaBluetooth: Boolean = false
     private var pendingEnableAudioSink: Boolean? = null
     private var pendingStaticAudioFocus: Boolean? = null
+    private var pendingNavigationRightOnly: Boolean? = null
     private var pendingPlaybackFocusMode: PlaybackFocusPolicy.Mode? = null
     private var pendingSeparateAudioStreams: Boolean? = null
     private var pendingCarVolumeGroups: Boolean? = null
@@ -245,6 +246,7 @@ class SettingsFragment : Fragment() {
         pendingMusicViaBluetooth = settings.musicViaBluetooth
         pendingEnableAudioSink = settings.enableAudioSink
         pendingStaticAudioFocus = settings.staticAudioFocus
+        pendingNavigationRightOnly = settings.navigationRightOnly
         pendingPlaybackFocusMode = settings.playbackFocusMode
         pendingSeparateAudioStreams = settings.separateAudioStreams
         pendingCarVolumeGroups = settings.carVolumeGroups
@@ -371,6 +373,7 @@ class SettingsFragment : Fragment() {
         pendingMusicViaBluetooth = settings.musicViaBluetooth
         pendingEnableAudioSink = settings.enableAudioSink
         pendingStaticAudioFocus = settings.staticAudioFocus
+        pendingNavigationRightOnly = settings.navigationRightOnly
         pendingPlaybackFocusMode = settings.playbackFocusMode
         pendingSeparateAudioStreams = settings.separateAudioStreams
         pendingCarVolumeGroups = settings.carVolumeGroups
@@ -507,6 +510,7 @@ class SettingsFragment : Fragment() {
         settings.musicViaBluetooth = pendingMusicViaBluetooth
         pendingEnableAudioSink?.let { settings.enableAudioSink = it }
         pendingStaticAudioFocus?.let { settings.staticAudioFocus = it }
+        pendingNavigationRightOnly?.let { settings.navigationRightOnly = it }
         pendingPlaybackFocusMode?.let { settings.playbackFocusMode = it }
         pendingSeparateAudioStreams?.let { settings.separateAudioStreams = it }
         pendingCarVolumeGroups?.let { settings.carVolumeGroups = it }
@@ -641,6 +645,7 @@ class SettingsFragment : Fragment() {
                         pendingMusicViaBluetooth != settings.musicViaBluetooth ||
                         pendingEnableAudioSink != settings.enableAudioSink ||
                         pendingStaticAudioFocus != settings.staticAudioFocus ||
+                        pendingNavigationRightOnly != settings.navigationRightOnly ||
                         pendingPlaybackFocusMode != settings.playbackFocusMode ||
                         pendingSeparateAudioStreams != settings.separateAudioStreams ||
                         pendingCarVolumeGroups != settings.carVolumeGroups ||
@@ -699,6 +704,7 @@ class SettingsFragment : Fragment() {
                           pendingMusicViaBluetooth != settings.musicViaBluetooth ||
                         pendingEnableAudioSink != settings.enableAudioSink ||
                           pendingStaticAudioFocus != settings.staticAudioFocus ||
+                          pendingNavigationRightOnly != settings.navigationRightOnly ||
                           pendingPlaybackFocusMode != settings.playbackFocusMode ||
                           pendingSeparateAudioStreams != settings.separateAudioStreams ||
                           pendingCarVolumeGroups != settings.carVolumeGroups ||
@@ -1823,6 +1829,20 @@ class SettingsFragment : Fragment() {
                 updateSettingsList()
             }
         ))
+
+        if (pendingEnableAudioSink == true && !pendingMusicViaBluetooth) {
+            items.add(SettingItem.ToggleSettingEntry(
+                stableId = "navigationRightOnly",
+                nameResId = R.string.navigation_right_only,
+                descriptionResId = R.string.navigation_right_only_description,
+                isChecked = pendingNavigationRightOnly ?: false,
+                onCheckedChanged = { isChecked ->
+                    pendingNavigationRightOnly = isChecked
+                    checkChanges()
+                    updateSettingsList()
+                }
+            ))
+        }
 
         if (pendingEnableAudioSink == true && !pendingMusicViaBluetooth) {
             items.add(SettingItem.ToggleSettingEntry(

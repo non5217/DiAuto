@@ -45,7 +45,7 @@ class AudioDecoder {
         }
     }
 
-    fun start(channel: Int, stream: Int, sampleRate: Int, numberOfBits: Int, numberOfChannels: Int, isAac: Boolean = false, gain: Float = 1.0f, audioLatencyMultiplier: Int = 8, audioQueueCapacity: Int = 0, staticAudioFocus: Boolean = false, attachHwDspEqualizer: Boolean = false, usage: Int? = null, contentType: Int? = null, legacyStream: Int? = null) {
+    fun start(channel: Int, stream: Int, sampleRate: Int, numberOfBits: Int, numberOfChannels: Int, isAac: Boolean = false, gain: Float = 1.0f, audioLatencyMultiplier: Int = 8, audioQueueCapacity: Int = 0, staticAudioFocus: Boolean = false, attachHwDspEqualizer: Boolean = false, usage: Int? = null, contentType: Int? = null, legacyStream: Int? = null, rightOnly: Boolean = false) {
         if (staticAudioFocus) {
             synchronized(this) {
                 if (mixer == null) {
@@ -69,7 +69,8 @@ class AudioDecoder {
             attachHwDspEqualizer = attachHwDspEqualizer,
             usage = usage,
             contentType = contentType,
-            legacyStream = legacyStream
+            legacyStream = legacyStream,
+            rightOnly = rightOnly
         )
         audioTracks.put(channel, thread)
     }

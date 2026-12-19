@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * AudioMixer — Single-AudioTrack mixer for Static Audio Focus mode.
  *
- * When enabled, ALL audio channels (AUDIO/media, AUDIO1/assistant, AUDIO2/navigation)
+ * When enabled, ALL audio channels (AUDIO/media, AUDIO1/speech, AUDIO2/alerts)
  * are mixed in software and written to a single AudioTrack (48kHz, 16-bit, stereo).
  *
  * This prevents Chinese head unit firmware from reacting to the creation/destruction
@@ -50,7 +50,8 @@ class AudioMixer(
      */
     data class ChannelConfig(
         val sampleRate: Int,        // e.g. 16000 or 48000
-        val channelCount: Int       // 1 = mono, 2 = stereo
+        val channelCount: Int,      // 1 = mono, 2 = stereo
+        val rightOnly: Boolean = false
     )
 
     // The single AudioTrack
@@ -213,8 +214,8 @@ class AudioMixer(
     /**
      * Register a channel with its audio parameters.
      */
-    fun registerChannel(channel: Int, sampleRate: Int, channelCount: Int) {
-        channelConfigs[channel] = ChannelConfig(sampleRate, channelCount)
+    fun registerChannel(channel: Int, sampleRate: Int, channelCount: Int, rightOnly: Boolean = false) {
+        channelConfigs[channel] = ChannelConfig(sampleRate, channelCount, rightOnly)
         channelBuffers.putIfAbsent(channel, ShortCircularBuffer(96000)) // fits ~1s at 48kHz stereo
         channelPreRolling[channel] = true
         channelGains.putIfAbsent(channel, 1.0f)
@@ -271,7 +272,7 @@ class AudioMixer(
                 for (j in 0 until 3) {
                     val fraction = j.toFloat() / 3f
                     val interpolated = (current + (next - current) * fraction).toInt().coerceIn(-32768, 32767).toShort()
-                    outputShorts[outIdx++] = interpolated // Left
+                    outputShorts[outIdx++] = if (config.rightOnly) 0 else interpolated // Left
                     outputShorts[outIdx++] = interpolated // Right
                 }
             }
@@ -301,7 +302,7 @@ class AudioMixer(
                 val nextR = if (inputChannels == 2) inputShorts[inFrameHigh * 2 + 1].toInt() else nextL
                 val interpolatedR = (currentR + (nextR - currentR) * fraction).toInt().coerceIn(-32768, 32767).toShort()
 
-                outputShorts[outIdx++] = interpolatedL
+                outputShorts[outIdx++] = if (config.rightOnly) 0 else interpolatedL
                 outputShorts[outIdx++] = interpolatedR
             }
             buffer.write(outputShorts, outputShortsSize)

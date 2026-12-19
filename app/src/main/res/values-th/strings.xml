@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_right_only">เสียงนำทางออกลำโพงขวา</string>
+    <string name="navigation_right_only_description">ให้เพลงออกลำโพงทั้งสี่ตามเดิม และให้เสียงพูดนำทางออกเฉพาะด้านขวา เสียง Assistant ใช้เส้นทางปกติ</string>
+</resources>

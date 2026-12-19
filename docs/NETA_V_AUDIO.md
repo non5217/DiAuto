@@ -1,0 +1,25 @@
+# Neta V: navigation speech on the right side
+
+The optional **Navigation on right speakers** switch in Settings and Quick Settings keeps
+Android Auto music stereo and sends navigation speech to the right channel only.
+With the Neta V sound balance centered, the car's DSP sends that channel to
+the front-right and rear-right speakers. The Assistant keeps its usual routing
+when Android Auto reports an active voice session.
+
+The Android Auto speech channel is 16 kHz mono PCM16. In regular playback,
+DiAuto opens a stereo `AudioTrack` for that channel and expands each sample to
+`(left=0, right=sample)`. In Static Audio Focus mode, its shared stereo mixer
+does the same during mono-to-stereo conversion. The music channel is unchanged
+in both modes. The switch is off by default and takes effect after the audio
+tracks restart.
+
+On-car routing evidence, captured on 2026-12-18, is in the NetaV project's
+`recon/FINDINGS.md` section 32. Direct stereo probes confirmed that the right
+channel reaches both right-side speakers while the front-left speaker is
+silent. The car's fader controls all sources, so this feature does not change
+it. On 2026-12-19,
+the test build logged `rightOnly=true` for speech and `rightOnly=false` for
+stereo media. After labeling speech with `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`,
+the PCM check reported zero nonzero left samples and nonzero right samples.
+The listener confirmed the front-left speaker was silent during navigation.
+The earlier build used the media label and the first listening report was inconclusive.

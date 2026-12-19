@@ -97,6 +97,19 @@ class QuickSettingsFragment : DialogFragment() {
             onClick = { showAudioOffsetsDialog() }
         ))
 
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "navigationRightOnly",
+            nameResId = R.string.navigation_right_only,
+            descriptionResId = R.string.navigation_right_only_description,
+            isChecked = settings.navigationRightOnly,
+            onCheckedChanged = { isChecked ->
+                settings.navigationRightOnly = isChecked
+                settings.commit()
+                notifyChange(needsAudioRestart = true)
+                updateSettingsList()
+            }
+        ))
+
         items.add(SettingItem.SettingEntry(
             stableId = "audioLatencyMultiplier",
             nameResId = R.string.audio_latency_multiplier,

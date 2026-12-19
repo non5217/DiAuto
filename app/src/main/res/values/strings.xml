@@ -482,6 +482,8 @@
     <string name="media_volume_offset">Media Volume Offset</string>
     <string name="assistant_volume_offset">Assistant Volume Offset</string>
     <string name="navigation_volume_offset">Navigation Volume Offset</string>
+    <string name="navigation_right_only">Navigation on right speakers</string>
+    <string name="navigation_right_only_description">Keep music on all speakers while navigation speech plays on the right side. The Assistant keeps its usual routing.</string>
     <string name="microphone_settings">Microphone Settings</string>
     <string name="microphone_settings_description">Configure microphone input and audio processing.</string>
     <string name="mic_input_source">Microphone Input Source</string>

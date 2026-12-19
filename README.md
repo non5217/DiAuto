@@ -40,6 +40,9 @@ this is not Apple CarPlay.
 
 ## Compatibility and setup
 
+The optional Neta V right-side navigation speech mode is documented in
+[Neta V audio](docs/NETA_V_AUDIO.md). It has only been measured on one parked car.
+
 Tested on **BYD DiLink 5.1 with Android 13**, using wireless and physical USB connections.
 Other models and firmware versions are not yet verified. A compatible Android phone
 with functioning Android Auto is required. The app and website support English, Simplified Chinese, Arabic, Russian and Spanish. Other existing community translations remain available.

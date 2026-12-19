@@ -33,7 +33,8 @@ class AudioTrackWrapper(
     private val usage: Int? = null,
     private val contentType: Int? = null,
     /** A vendor stream type (BYD's Navi slider is one); only the legacy constructor accepts it. */
-    private val legacyStream: Int? = null
+    private val legacyStream: Int? = null,
+    private val rightOnly: Boolean = false
 ) : Thread() {
 
     private data class AudioChunk(
@@ -66,6 +67,10 @@ class AudioTrackWrapper(
 
     @Volatile
     private var currentGain: Float = gain
+
+    private val panMonoRight = rightOnly && channelCount == 1 && bitDepth == 16
+    private var rightStereoBuffer = ByteArray(0)
+    private var reportedRightSamples = false
 
     fun setVolume(gain: Float) {
         currentGain = gain
@@ -102,17 +107,19 @@ class AudioTrackWrapper(
     // Track frames written for better draining
     private var framesWritten: Long = 0
     private val bytesPerFrame: Int = channelCount * (if (bitDepth == 16) 2 else 1)
+    private val outputBytesPerFrame: Int = if (panMonoRight) 4 else bytesPerFrame
 
     init {
         this.name = "AudioPlaybackThread"
         audioTrack = if (mixer == null) {
-            createAudioTrack(stream, sampleRateInHz, bitDepth, channelCount, audioLatencyMultiplier)
+            createAudioTrack(stream, sampleRateInHz, bitDepth,
+                if (panMonoRight) 2 else channelCount, audioLatencyMultiplier)
         } else {
             null
         }
 
         if (mixer != null) {
-            mixer.registerChannel(channelId, sampleRateInHz, channelCount)
+            mixer.registerChannel(channelId, sampleRateInHz, channelCount, panMonoRight)
             mixer.setChannelGain(channelId, gain)
         } else {
             setVolume(gain)
@@ -230,9 +237,26 @@ class AudioTrackWrapper(
             framesWritten += size / bytesPerFrame
         } else {
             applyGain(buffer, size)
-            val result = audioTrack?.write(buffer, 0, size) ?: 0
+            val result = if (panMonoRight) {
+                val outputSize = (size / 2) * 4
+                if (rightStereoBuffer.size < outputSize) rightStereoBuffer = ByteArray(outputSize)
+                val writtenSize = MonoRightPcm16.expand(buffer, size, rightStereoBuffer)
+                if (!reportedRightSamples && writtenSize > 0) {
+                    var leftNonZero = 0
+                    var rightNonZero = 0
+                    for (i in 0 until writtenSize step 4) {
+                        if (rightStereoBuffer[i].toInt() != 0 || rightStereoBuffer[i + 1].toInt() != 0) leftNonZero++
+                        if (rightStereoBuffer[i + 2].toInt() != 0 || rightStereoBuffer[i + 3].toInt() != 0) rightNonZero++
+                    }
+                    AppLog.i("Navigation PCM channel=$channelId frames=${writtenSize / 4} leftNonZero=$leftNonZero rightNonZero=$rightNonZero usage=$usage")
+                    reportedRightSamples = true
+                }
+                audioTrack?.write(rightStereoBuffer, 0, writtenSize) ?: 0
+            } else {
+                audioTrack?.write(buffer, 0, size) ?: 0
+            }
             if (result > 0) {
-                framesWritten += result / bytesPerFrame
+                framesWritten += result / outputBytesPerFrame
             }
         }
     }

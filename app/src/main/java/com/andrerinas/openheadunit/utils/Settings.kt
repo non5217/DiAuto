@@ -688,6 +688,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("separate-audio-streams", false)
         set(value) { prefs.edit().putBoolean("separate-audio-streams", value).apply() }
 
+    /** Keep AA music stereo while playing navigation speech on the right side only. */
+    var navigationRightOnly: Boolean
+        get() = prefs.getBoolean("navigation-right-only", false)
+        set(value) { prefs.edit().putBoolean("navigation-right-only", value).apply() }
+
     /** Label AA audio for the car's own Media / Navi / Voice volume sliders. See aap/CarVolumeGroups. */
     var carVolumeGroups: Boolean
         get() = prefs.getBoolean("car-volume-groups", false)
