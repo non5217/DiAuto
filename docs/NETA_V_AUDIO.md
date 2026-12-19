@@ -28,3 +28,12 @@ stereo media. After labeling speech with `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`,
 the PCM check reported zero nonzero left samples and nonzero right samples.
 The listener confirmed the front-left speaker was silent during navigation.
 The earlier build used the media label and the first listening report was inconclusive.
+
+## Neta V state of charge
+
+DiAuto reads the existing `carstate.txt` heartbeat and advertises `FUEL_LEVEL`.
+It sends an integer percentage every 10 seconds after a fuel sensor request,
+provided the state is at most 90 seconds old. A diagnostic event is also queued
+once per session after the driving status request if fuel was not requested.
+On the Honor test on 2026-12-19, the phone did not request fuel and Google Maps
+did not display the percentage. Receipt by the phone remains unconfirmed.

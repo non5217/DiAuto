@@ -38,6 +38,7 @@ class ServiceDiscoveryResponse(private val context: Context)
                     
                     // Always announce Night sensor, as we control it via NightModeManager
                     sources.addSensors(makeSensorType(Sensors.SensorType.NIGHT))
+                    sources.addSensors(makeSensorType(Sensors.SensorType.FUEL_LEVEL))
                     AppLog.i("[ServiceDiscovery] Announcing NIGHT sensor support. Strategy: ${settings.nightMode}")
                     
                 }.build()

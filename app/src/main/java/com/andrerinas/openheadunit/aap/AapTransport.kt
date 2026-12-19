@@ -102,6 +102,9 @@ class AapTransport(
     private val micRecorder: MicRecorder = MicRecorder(settings.micSampleRate, context)
     private val sessionIds = SparseIntArray(4)
     private val startedSensors = HashSet<Int>(4)
+    private val socExecutor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
+    private var socStarted = false
+    private var socProbeStarted = false
     private val droppedSensorEvents = HashMap<Int, Int>(4)
     private var lastSensorDropLogMs = 0L
     private val keyCodes = mutableMapOf<Int, Int>()
@@ -464,6 +467,27 @@ class AapTransport(
     @Synchronized
     internal fun startSensor(type: Int) {
         startedSensors.add(type)
+        // One diagnostic event for phones that never request the advertised fuel sensor.
+        if (type == com.andrerinas.openheadunit.aap.protocol.proto.Sensors.SensorType.DRIVING_STATUS_VALUE && !socProbeStarted) {
+            socProbeStarted = true
+            socExecutor.schedule({
+                val percent = NetaSocReader.percent()
+                if (isAlive && !socStarted && percent != null) {
+                    send(com.andrerinas.openheadunit.aap.protocol.messages.FuelLevelEvent(percent) as AapMessage)
+                    AppLog.i("Neta SOC diagnostic unsolicited percent=$percent enqueued")
+                }
+            }, 1, java.util.concurrent.TimeUnit.SECONDS)
+        }
+        if (type == com.andrerinas.openheadunit.aap.protocol.proto.Sensors.SensorType.FUEL_LEVEL_VALUE && !socStarted) {
+            socStarted = true
+            socExecutor.scheduleWithFixedDelay({
+                val percent = NetaSocReader.percent()
+                if (percent != null) {
+                    val sent = send(com.andrerinas.openheadunit.aap.protocol.messages.FuelLevelEvent(percent))
+                    AppLog.i("Neta SOC fuel sensor percent=$percent queued=$sent")
+                } else AppLog.w("Neta SOC unavailable or stale")
+            }, 0, 10, java.util.concurrent.TimeUnit.SECONDS)
+        }
     }
 
     private fun sendEncryptedMessage(data: ByteArray, length: Int): Int {
@@ -503,6 +527,7 @@ class AapTransport(
     internal fun quit(clean: Boolean = false) {
         val cb = onQuit ?: return
         onQuit = null
+        socExecutor.shutdownNow()
 
         AppLog.i("AapTransport quitting (clean=$clean)")
         cb.invoke(clean)
