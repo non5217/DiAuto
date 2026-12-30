@@ -15,7 +15,10 @@ object Messages {
     fun createRawMessage(chan: Int, flags: Int, type: Int, data: ByteArray): ByteArray =
             createRawMessage(chan, flags, type, data, data.size)
 
-    private var VERSION_REQUEST = byteArrayOf(0, 1, 0, 2)
+    // Negotiate AAP 1.6 (matching BeeLauncher) so phones send modern ID_NAV
+    // 0x8006 (NavigationState) and 0x8007 (NavigationCurrentPosition with
+    // remaining destination distance & ETA) instead of legacy 0x8004/0x8005 only.
+    private var VERSION_REQUEST = byteArrayOf(0, 1, 0, 6)
 
     private fun createRawMessage(chan: Int, flags: Int, type: Int, data: ByteArray, size: Int): ByteArray {
 

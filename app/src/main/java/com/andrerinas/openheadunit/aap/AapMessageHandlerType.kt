@@ -4,6 +4,7 @@ import android.content.Context
 import com.andrerinas.openheadunit.aap.protocol.Channel
 import com.andrerinas.openheadunit.decoder.MicRecorder
 import com.andrerinas.openheadunit.aap.protocol.proto.MediaPlayback
+import com.andrerinas.openheadunit.neta.NetaAapNavAssembler
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.Settings
 
@@ -20,6 +21,7 @@ internal class AapMessageHandlerType(
     private val aapControl: AapControl = AapControlGateway(transport, recorder, aapAudio, settings, context)
     private val mediaPlayback = AapMediaPlayback(onAaMediaMetadata, onAaPlaybackStatus)
     private val aapNavigation = AapNavigation(context, settings)
+    private val navAssembler = NetaAapNavAssembler()
 
     @Throws(AapMessageHandler.HandleException::class)
     override fun handle(message: AapMessage) {
@@ -75,11 +77,18 @@ internal class AapMessageHandlerType(
         }
 
         // 4. Navigation (turn-by-turn from any AA nav app)
-        // Process only payload messages on NAV channel (>31).
-        // Control/handshake messages on NAV channel must pass through to AapControl.
-        if (message.channel == Channel.ID_NAV && msgType > 31) {
-            if (aapNavigation.process(message)) {
-                return
+        // Reassemble multi-fragment ID_NAV frames before checking msgType > 31 (continuation
+        // fragments carry no 2-byte msgType header). Control/handshake frames pass through.
+        if (message.channel == Channel.ID_NAV) {
+            when (val navFrame = navAssembler.onFrame(message)) {
+                is NetaAapNavAssembler.FrameOutcome.ConsumedFragment -> return
+                is NetaAapNavAssembler.FrameOutcome.Complete -> {
+                    val completeMsg = navFrame.message
+                    if (completeMsg.type > 31 && aapNavigation.process(completeMsg)) {
+                        return
+                    }
+                }
+                NetaAapNavAssembler.FrameOutcome.NotNavPayload -> Unit
             }
         }
 

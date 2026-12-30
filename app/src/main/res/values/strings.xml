@@ -1063,4 +1063,20 @@
     <string name="turn_card_info_km">%1$.1f km</string>
     <string name="cluster_usage_access_hint">In Scenario the side map shows on every cluster card. Allow Usage access for DiAuto so it shows only on the map card. If the button opens nothing, it can be granted over ADB: appops set com.andrerinas.headunitrevived GET_USAGE_STATS allow</string>
     <string name="cluster_usage_access_grant">Allow Usage access</string>
+
+    <!-- Neta V floating battery card on Android Auto (BeeLauncher method) -->
+    <string name="neta_soc_accessibility_label">DiAuto — อ่านค่าแบตเตอรี่ Neta V</string>
+    <string name="neta_soc_accessibility_description">อ่านเปอร์เซ็นต์แบตเตอรี่จากหน้าข้อมูลรถ (com.ts.MainUI) แบบเงียบเพื่อแสดงการ์ดแบตเตอรี่ลอยขณะนำทางบน Android Auto</string>
+    <string name="neta_battery_card_category">Neta V · การ์ดแบตลอย</string>
+    <string name="neta_battery_card_title">การ์ดแบตเตอรี่ลอยขณะนำทาง (Neta V)</string>
+    <string name="neta_battery_card_description">แสดง % แบต ระยะทางที่วิ่งได้ และแบตคงเหลือเมื่อถึงปลายทางบนหน้าจอ Android Auto (ซ่อนอัตโนมัติ 20 วินาทีเมื่อแตะแผนที่)</string>
+    <string name="neta_soc_status_title">สถานะการอ่านแบต / รีเฟรชตอนนี้</string>
+    <string name="neta_soc_status_need_a11y">ยังไม่ได้เปิดสิทธิ์ Accessibility (แตะเพื่อเปิด)</string>
+    <string name="neta_soc_status_ready_no_data">พร้อมอ่านค่า (แตะเพื่ออ่านค่าแบตตอนนี้)</string>
+    <string name="neta_soc_status_with_value">ล่าสุด %1$d%% · แตะเพื่ออ่านค่าใหม่</string>
+    <string name="neta_soc_interval_title">ความถี่อ่านแบตอัตโนมัติ</string>
+    <string name="neta_soc_reserve_title">แบตเตอรี่สำรองที่ตั้งไว้</string>
+    <string name="neta_soc_enable_accessibility_prompt">กรุณาเปิดสิทธิ์ Accessibility ให้ \"DiAuto — อ่านค่าแบตเตอรี่ Neta V\" เพื่ออ่านค่าแบตอัตโนมัติ</string>
+    <string name="neta_soc_refresh_success_toast">อ่านค่าแบตเตอรี่สำเร็จ: %1$d%%</string>
+    <string name="neta_soc_refresh_failed_toast">อ่านค่าแบตไม่สำเร็จ ลองกดรีเฟรชอีกครั้ง</string>
 </resources>

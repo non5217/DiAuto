@@ -59,6 +59,8 @@ import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.andrerinas.openheadunit.main.QuickSettingsFragment
 import com.andrerinas.openheadunit.main.RenameNotice
+import com.andrerinas.openheadunit.neta.NetaNavStateBus
+import com.andrerinas.openheadunit.neta.NetaProjectionBatteryController
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import java.io.File
 import java.util.concurrent.Executors
@@ -94,6 +96,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     private var activityFullscreenOverride: Settings.FullscreenMode? = null
     private var fpsTextView: TextView? = null
     private var touchOverlayView: OverlayTouchView? = null
+    private var netaBatteryController: NetaProjectionBatteryController? = null
     private var currentFps: Int? = null
 
     // Named rather than inline so onDestroy can tell this instance's listener apart from a
@@ -460,6 +463,12 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 })
             }
 
+            val manualSocRefresh = intent.getBooleanExtra(
+                NetaProjectionBatteryController.EXTRA_NETA_MANUAL_SOC_REFRESH,
+                false
+            )
+            netaBatteryController?.onSettingsOrViewportChanged(manualRefreshRequested = manualSocRefresh)
+
             updateDesaturation(com.andrerinas.openheadunit.utils.NightMode(settings, false).current)
 
             if (settings.showFpsCounter && fpsTextView == null) {
@@ -733,6 +742,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         override fun onReceive(context: Context, intent: Intent) {
             val isNight = intent.getBooleanExtra("isNight", false)
             updateDesaturation(isNight)
+            netaBatteryController?.onNightModeChanged(isNight)
         }
     }
 
@@ -814,6 +824,8 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
                     when (state) {
                         is CommManager.ConnectionState.Disconnected -> {
+                            NetaNavStateBus.clear()
+                            netaBatteryController?.onDisconnected()
                             watchdogHandler.removeCallbacksAndMessages(null)
                             // Don't leave the renderer bar floating over the reconnecting/exit UI;
                             // if the renderer is still broken after a reconnect it re-offers itself.
@@ -911,12 +923,35 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 if (event.action == MotionEvent.ACTION_DOWN) {
                     overlayView.requestFocus()
                 }
+                netaBatteryController?.onProjectionTouch(event)
                 sendTouchEvent(event)
                 true
             }
 
         container.addView(overlayView)
         overlayView.requestFocus()
+
+        val batteryController = NetaProjectionBatteryController(
+            activity = this,
+            settings = settings,
+            isStreamingVideo = {
+                commManager.isConnected &&
+                    overlayState == OverlayState.HIDDEN &&
+                    videoDecoder.lastFrameRenderedMs > 0L
+            },
+            isOverlayBlocking = { overlayState != OverlayState.HIDDEN },
+            projectionViewProvider = {
+                if (::projectionView.isInitialized) projectionView as? View else null
+            },
+            lastFrameRenderedMsProvider = { videoDecoder.lastFrameRenderedMs }
+        )
+        batteryController.attach(container)
+        if (intent?.hasExtra(NetaProjectionBatteryController.EXTRA_TEST_BATTERY_CARD) == true) {
+            batteryController.setTestPreview(
+                intent.getBooleanExtra(NetaProjectionBatteryController.EXTRA_TEST_BATTERY_CARD, true)
+            )
+        }
+        this.netaBatteryController = batteryController
         // DiLink (byd-freeform) hides the bottom ~96px of the window from the decor;
         // claim it back so projection is true fullscreen and bottom-bar touches land.
         bydFullscreen.expand(this, container, overlayView)
@@ -987,6 +1022,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     override fun onPause() {
         isForeground = false
         AppLog.i("AapProjectionActivity: onPause")
+        netaBatteryController?.onPause()
         super.onPause()
         RenameNotice.dismiss()
         // Clear any activity-local fullscreen override when leaving the Activity so
@@ -1056,12 +1092,18 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         })
 
         setFullscreen()
+        netaBatteryController?.onResume()
     }
 
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         AppLog.i("AapProjectionActivity: onNewIntent received")
+        if (intent.hasExtra(NetaProjectionBatteryController.EXTRA_TEST_BATTERY_CARD)) {
+            netaBatteryController?.setTestPreview(
+                intent.getBooleanExtra(NetaProjectionBatteryController.EXTRA_TEST_BATTERY_CARD, true)
+            )
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1096,6 +1138,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         detail?.text = getString(R.string.connection_interrupted_detail)
         detail?.visibility = View.VISIBLE
         button?.visibility = View.VISIBLE
+        netaBatteryController?.render()
     }
 
     private fun hideReconnectingOverlay() {
@@ -1109,6 +1152,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         button?.visibility = View.GONE
         stopCustomLoadingMedia()
         touchOverlayView?.requestFocus()
+        netaBatteryController?.render()
     }
 
     private fun setupCustomLoadingScreen() {
@@ -1292,6 +1336,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     private fun hideLoadingOverlay(loadingOverlay: View?) {
         overlayState = OverlayState.HIDDEN
         AppLog.i("Hiding loading overlay after first video frame")
+        netaBatteryController?.render()
 
         // CRITICAL: Stop custom video FIRST — VideoView/SurfaceView has its own
         // rendering layer that ignores parent alpha animations and can stay visible
@@ -1770,6 +1815,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         runOnUiThread {
             projectionView.setVideoSize(width, height)
             ProjectionViewScaler.updateScale(projectionView as View, width, height)
+            netaBatteryController?.render()
         }
     }
 
@@ -1932,6 +1978,8 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     private val bydFullscreen = com.andrerinas.openheadunit.utils.BydFullscreen()
 
     override fun onDestroy() {
+        netaBatteryController?.onDestroy()
+        netaBatteryController = null
         bydFullscreen.release()
         super.onDestroy()
         if (isFinishReceiverRegistered) {

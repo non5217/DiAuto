@@ -31,6 +31,11 @@ import com.andrerinas.openheadunit.aap.VideoFaultInjector
 import com.andrerinas.openheadunit.decoder.DeviceMemoryProfile
 import com.andrerinas.openheadunit.main.settings.SettingItem
 import com.andrerinas.openheadunit.main.settings.SettingsAdapter
+import com.andrerinas.openheadunit.neta.NetaBackCarMonitor
+import com.andrerinas.openheadunit.neta.NetaEvRangeCalculator
+import com.andrerinas.openheadunit.neta.NetaScreenSnapshot
+import com.andrerinas.openheadunit.neta.NetaSocAccessibilityService
+import com.andrerinas.openheadunit.neta.NetaSocPrefs
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.AppPermissions
 import com.andrerinas.openheadunit.utils.AppThemeManager
@@ -76,6 +81,7 @@ class SettingsFragment : Fragment() {
     private val basicSettingIds = setOf(
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
         "dpiPixelDensity", "viewMode", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
+        "netaBatteryCard", "netaSocRefreshNow", "netaSocInterval", "netaSocReserve",
         "keymap", "version", "about"
     )
 
@@ -1239,6 +1245,123 @@ class SettingsFragment : Fragment() {
                     updateSettingsList()
                 }
             ))
+        }
+
+        if (NetaBackCarMonitor.isNetaHeadUnit(requireContext()) || activeTab == SettingsTier.ADVANCED) {
+            val ctx = requireContext()
+            val cardOn = NetaSocPrefs.isCardEnabled(ctx)
+            items.add(SettingItem.ToggleSettingEntry(
+                stableId = "netaBatteryCard",
+                nameResId = R.string.neta_battery_card_title,
+                descriptionResId = R.string.neta_battery_card_description,
+                isChecked = cardOn,
+                onCheckedChanged = { enabled ->
+                    NetaSocPrefs.setCardEnabled(ctx, enabled)
+                    LocalBroadcastManager.getInstance(ctx).sendBroadcast(
+                        Intent(QuickSettingsFragment.ACTION_SETTINGS_CHANGED)
+                    )
+                    updateSettingsList()
+                }
+            ))
+            if (cardOn) {
+                val a11yReady = NetaSocAccessibilityService.isServiceConnected() ||
+                    NetaSocAccessibilityService.isEnabledInSettings(ctx)
+                val snap = NetaSocPrefs.loadSnapshot(ctx)
+                val statusText = when {
+                    !a11yReady -> getString(R.string.neta_soc_status_need_a11y)
+                    snap.socPercent != null -> getString(R.string.neta_soc_status_with_value, snap.socPercent)
+                    else -> getString(R.string.neta_soc_status_ready_no_data)
+                }
+                items.add(SettingItem.SettingEntry(
+                    stableId = "netaSocRefreshNow",
+                    nameResId = R.string.neta_soc_status_title,
+                    value = statusText,
+                    onClick = { _ ->
+                        if (!NetaSocAccessibilityService.isServiceConnected() &&
+                            !NetaSocAccessibilityService.ensureEnabled(ctx)
+                        ) {
+                            Toast.makeText(ctx, R.string.neta_soc_enable_accessibility_prompt, Toast.LENGTH_LONG).show()
+                            NetaSocAccessibilityService.openAccessibilitySettings(ctx)
+                        } else {
+                            val hostAct = activity
+                            if (hostAct != null) {
+                                NetaScreenSnapshot.captureAsync(hostAct) { bmp ->
+                                    val started = NetaSocAccessibilityService.requestSilentRead(
+                                        curtainBitmap = bmp,
+                                        returnActivity = hostAct::class.java
+                                    ) { result, _ ->
+                                        if (isAdded) {
+                                            updateSettingsList()
+                                            if (result?.socPercent != null) {
+                                                Toast.makeText(
+                                                    ctx,
+                                                    getString(R.string.neta_soc_refresh_success_toast, result.socPercent),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            } else {
+                                                Toast.makeText(
+                                                    ctx,
+                                                    R.string.neta_soc_refresh_failed_toast,
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                    if (!started && bmp != null && !bmp.isRecycled) {
+                                        bmp.recycle()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ))
+
+                val intervalOptions = NetaEvRangeCalculator.REFRESH_OPTIONS
+                val intervalLabels = intervalOptions.map { it.label }.toTypedArray()
+                val curInterval = NetaSocPrefs.getIntervalSeconds(ctx)
+                val curIntervalIdx = intervalOptions.indexOfFirst { it.seconds == curInterval }.coerceAtLeast(0)
+                items.add(SettingItem.SettingEntry(
+                    stableId = "netaSocInterval",
+                    nameResId = R.string.neta_soc_interval_title,
+                    value = NetaEvRangeCalculator.intervalLabel(curInterval),
+                    onClick = { _ ->
+                        MaterialAlertDialogBuilder(ctx, R.style.DarkAlertDialog)
+                            .setTitle(R.string.neta_soc_interval_title)
+                            .setSingleChoiceItems(intervalLabels, curIntervalIdx) { dialog, which ->
+                                NetaSocPrefs.setIntervalSeconds(ctx, intervalOptions[which].seconds)
+                                LocalBroadcastManager.getInstance(ctx).sendBroadcast(
+                                    Intent(QuickSettingsFragment.ACTION_SETTINGS_CHANGED)
+                                )
+                                dialog.dismiss()
+                                updateSettingsList()
+                            }
+                            .show()
+                    }
+                ))
+
+                val reserveOptions = NetaEvRangeCalculator.RESERVE_OPTIONS
+                val reserveLabels = reserveOptions.map { "$it%" }.toTypedArray()
+                val curReserve = NetaSocPrefs.getReservePercent(ctx)
+                val curReserveIdx = reserveOptions.indexOf(curReserve).coerceAtLeast(0)
+                items.add(SettingItem.SettingEntry(
+                    stableId = "netaSocReserve",
+                    nameResId = R.string.neta_soc_reserve_title,
+                    value = "$curReserve%",
+                    onClick = { _ ->
+                        MaterialAlertDialogBuilder(ctx, R.style.DarkAlertDialog)
+                            .setTitle(R.string.neta_soc_reserve_title)
+                            .setSingleChoiceItems(reserveLabels, curReserveIdx) { dialog, which ->
+                                NetaSocPrefs.setReservePercent(ctx, reserveOptions[which])
+                                LocalBroadcastManager.getInstance(ctx).sendBroadcast(
+                                    Intent(QuickSettingsFragment.ACTION_SETTINGS_CHANGED)
+                                )
+                                dialog.dismiss()
+                                updateSettingsList()
+                            }
+                            .show()
+                    }
+                ))
+            }
         }
 
         if (com.andrerinas.openheadunit.hud.BydNavigationOutputs.available(requireContext())) {

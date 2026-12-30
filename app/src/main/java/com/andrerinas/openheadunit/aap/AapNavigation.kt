@@ -5,6 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import com.andrerinas.openheadunit.aap.protocol.Channel
 import com.andrerinas.openheadunit.aap.protocol.proto.NavigationStatus
+import com.andrerinas.openheadunit.neta.NetaAapNavWireParser
+import com.andrerinas.openheadunit.neta.NetaNavStateBus
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.Settings
 
@@ -29,8 +31,37 @@ class AapNavigation(
         helper.sendFullNavigationBroadcast(snapshot, pendingNavEventType)
     }
 
+    private var lastNetaNavPosLogMs = 0L
+
     fun process(message: AapMessage): Boolean {
         if (message.channel != Channel.ID_NAV) return false
+
+        // Parse directly from the wire payload (1:1 with BeeLauncher) BEFORE any snapshot
+        // mutation so `INACTIVE -> ACTIVE` or `REROUTING -> ACTIVE` never discards remainingKm.
+        val payloadLen = (message.size - message.dataOffset).coerceAtLeast(0)
+        val wireUpdate = NetaAapNavWireParser.parseNavMessage(
+            msgType = message.type,
+            data = message.data,
+            offset = message.dataOffset,
+            length = payloadLen
+        )
+        if (wireUpdate != null) {
+            NetaNavStateBus.publish(wireUpdate)
+            val nowMs = System.currentTimeMillis()
+            if (message.type != NetaAapNavWireParser.MSG_CURRENT_POSITION ||
+                nowMs - lastNetaNavPosLogMs >= 10_000L
+            ) {
+                if (message.type == NetaAapNavWireParser.MSG_CURRENT_POSITION) {
+                    lastNetaNavPosLogMs = nowMs
+                }
+                val merged = NetaNavStateBus.latest
+                AppLog.i(
+                    "NetaNav: rx 0x${Integer.toHexString(message.type)} len=$payloadLen -> " +
+                        "active=${merged.isActive} km=${merged.remainingDistanceKm} " +
+                        "eta=${merged.etaSeconds} dests=${merged.destinationCount}"
+                )
+            }
+        }
 
         return when (message.type) {
             NavigationStatus.MsgType.INSTRUMENT_CLUSTER_START_VALUE -> {

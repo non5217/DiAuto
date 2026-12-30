@@ -14,6 +14,11 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.main.settings.SettingItem
 import com.andrerinas.openheadunit.main.settings.SettingsAdapter
+import com.andrerinas.openheadunit.neta.NetaBackCarMonitor
+import com.andrerinas.openheadunit.neta.NetaEvRangeCalculator
+import com.andrerinas.openheadunit.neta.NetaProjectionBatteryController
+import com.andrerinas.openheadunit.neta.NetaSocAccessibilityService
+import com.andrerinas.openheadunit.neta.NetaSocPrefs
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.AppLog
 import android.widget.Toast
@@ -187,6 +192,66 @@ class QuickSettingsFragment : DialogFragment() {
         ))
 
         // --- System & Safety ---
+        // --- Neta V Floating Battery Card Section ---
+        if (NetaBackCarMonitor.isNetaHeadUnit(requireContext()) || NetaSocPrefs.isCardEnabled(requireContext())) {
+            val ctx = requireContext()
+            val cardOn = NetaSocPrefs.isCardEnabled(ctx)
+            items.add(SettingItem.CategoryHeader("netaBattery", R.string.neta_battery_card_category))
+
+            items.add(SettingItem.ToggleSettingEntry(
+                stableId = "netaBatteryCard",
+                nameResId = R.string.neta_battery_card_title,
+                descriptionResId = R.string.neta_battery_card_description,
+                isChecked = cardOn,
+                onCheckedChanged = { enabled ->
+                    NetaSocPrefs.setCardEnabled(ctx, enabled)
+                    notifyChange()
+                    updateSettingsList()
+                }
+            ))
+
+            if (cardOn) {
+                val a11yReady = NetaSocAccessibilityService.isServiceConnected() ||
+                    NetaSocAccessibilityService.isEnabledInSettings(ctx)
+                val snap = NetaSocPrefs.loadSnapshot(ctx)
+                val statusText = when {
+                    !a11yReady -> getString(R.string.neta_soc_status_need_a11y)
+                    snap.socPercent != null -> getString(R.string.neta_soc_status_with_value, snap.socPercent)
+                    else -> getString(R.string.neta_soc_status_ready_no_data)
+                }
+                items.add(SettingItem.SettingEntry(
+                    stableId = "netaSocRefreshNow",
+                    nameResId = R.string.neta_soc_status_title,
+                    value = statusText,
+                    onClick = {
+                        if (!NetaSocAccessibilityService.isServiceConnected() &&
+                            !NetaSocAccessibilityService.ensureEnabled(ctx)
+                        ) {
+                            Toast.makeText(ctx, R.string.neta_soc_enable_accessibility_prompt, Toast.LENGTH_LONG).show()
+                            NetaSocAccessibilityService.openAccessibilitySettings(ctx)
+                        } else {
+                            dismiss()
+                            notifyChange(manualNetaSocRefresh = true)
+                        }
+                    }
+                ))
+
+                items.add(SettingItem.SettingEntry(
+                    stableId = "netaSocInterval",
+                    nameResId = R.string.neta_soc_interval_title,
+                    value = NetaEvRangeCalculator.intervalLabel(NetaSocPrefs.getIntervalSeconds(ctx)),
+                    onClick = { showNetaSocIntervalDialog() }
+                ))
+
+                items.add(SettingItem.SettingEntry(
+                    stableId = "netaSocReserve",
+                    nameResId = R.string.neta_soc_reserve_title,
+                    value = "${NetaSocPrefs.getReservePercent(ctx)}%",
+                    onClick = { showNetaSocReserveDialog() }
+                ))
+            }
+        }
+
         items.add(SettingItem.CategoryHeader("system", R.string.category_automation))
 
         items.add(SettingItem.ToggleSettingEntry(
@@ -230,14 +295,55 @@ class QuickSettingsFragment : DialogFragment() {
         settingsAdapter.submitList(items)
     }
 
-    private fun notifyChange(needsViewRecreate: Boolean = false, needsAudioRestart: Boolean = false, sensorRefresh: Boolean = false, applyFullscreen: Boolean = false) {
+    private fun notifyChange(
+        needsViewRecreate: Boolean = false,
+        needsAudioRestart: Boolean = false,
+        sensorRefresh: Boolean = false,
+        applyFullscreen: Boolean = false,
+        manualNetaSocRefresh: Boolean = false
+    ) {
         val intent = Intent(ACTION_SETTINGS_CHANGED).apply {
             putExtra(EXTRA_NEEDS_VIEW_RECREATE, needsViewRecreate)
             putExtra(EXTRA_NEEDS_AUDIO_RESTART, needsAudioRestart)
             putExtra(EXTRA_SENSOR_REFRESH, sensorRefresh)
             putExtra(EXTRA_APPLY_FULLSCREEN, applyFullscreen)
+            putExtra(NetaProjectionBatteryController.EXTRA_NETA_MANUAL_SOC_REFRESH, manualNetaSocRefresh)
         }
         LocalBroadcastManager.getInstance(requireContext()).sendBroadcast(intent)
+    }
+
+    private fun showNetaSocIntervalDialog() {
+        val ctx = requireContext()
+        val options = NetaEvRangeCalculator.REFRESH_OPTIONS
+        val labels = options.map { it.label }.toTypedArray()
+        val currentSec = NetaSocPrefs.getIntervalSeconds(ctx)
+        val currentIdx = options.indexOfFirst { it.seconds == currentSec }.coerceAtLeast(0)
+        MaterialAlertDialogBuilder(ctx, R.style.DarkAlertDialog)
+            .setTitle(R.string.neta_soc_interval_title)
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                NetaSocPrefs.setIntervalSeconds(ctx, options[which].seconds)
+                notifyChange()
+                dialog.dismiss()
+                updateSettingsList()
+            }
+            .show()
+    }
+
+    private fun showNetaSocReserveDialog() {
+        val ctx = requireContext()
+        val options = NetaEvRangeCalculator.RESERVE_OPTIONS
+        val labels = options.map { "$it%" }.toTypedArray()
+        val currentPct = NetaSocPrefs.getReservePercent(ctx)
+        val currentIdx = options.indexOf(currentPct).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(ctx, R.style.DarkAlertDialog)
+            .setTitle(R.string.neta_soc_reserve_title)
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                NetaSocPrefs.setReservePercent(ctx, options[which])
+                notifyChange()
+                dialog.dismiss()
+                updateSettingsList()
+            }
+            .show()
     }
 
     private fun fullscreenModeLabels() = arrayOf(

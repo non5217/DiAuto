@@ -340,8 +340,9 @@ internal class AapControlService(
     private fun navigationFocusRequest(request: Control.NavFocusRequestNotification, channel: Int): Int {
         AppLog.i("Navigation Focus Request: %s", request.focusType)
 
+        val replyFocus = if (request.hasFocusType()) request.focusType else Control.NavFocusType.NAV_FOCUS_2
         val response = Control.NavFocusNotification.newBuilder()
-                .setFocusType(Control.NavFocusType.NAV_FOCUS_2)
+                .setFocusType(replyFocus)
                 .build()
 
         val msg = AapMessage(channel, Control.ControlMsgType.MESSAGE_NAV_FOCUS_NOTIFICATION_VALUE, response)

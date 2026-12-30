@@ -161,8 +161,13 @@ android {
         }
 
         getByName("debug") {
-            applicationIdSuffix = ".bydhudtest"
-            versionNameSuffix = "-hud-test"
+            if (!project.hasProperty("mainAppId")) {
+                applicationIdSuffix = ".bydhudtest"
+                versionNameSuffix = "-hud-test"
+                manifestPlaceholders["appLabel"] = "DiAuto HUD Test"
+            } else {
+                manifestPlaceholders["appLabel"] = "@string/app_name"
+            }
         }
     }
 

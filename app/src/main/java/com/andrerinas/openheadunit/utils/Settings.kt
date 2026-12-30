@@ -172,9 +172,8 @@ class Settings(private val context: Context) {
 
     var nightMode: NightMode
         get() {
-            val value = prefs.getInt("night-mode", 0)
-            val mode = NightMode.fromInt(value)
-            return mode!!
+            val value = prefs.getInt("night-mode", NightMode.CAR_SIGNAL.value)
+            return NightMode.fromInt(value) ?: NightMode.CAR_SIGNAL
         }
         set(nightMode) {
             prefs.edit().putInt("night-mode", nightMode.value).apply()
@@ -222,7 +221,7 @@ class Settings(private val context: Context) {
     }
 
     var logSource: LogSource
-        get() = LogSource.entries.getOrElse(prefs.getInt(KEY_LOG_SOURCE, LogSource.LOGCAT.ordinal)) { LogSource.LOGCAT }
+        get() = LogSource.entries.getOrElse(prefs.getInt(KEY_LOG_SOURCE, LogSource.APPLOG_FILE.ordinal)) { LogSource.APPLOG_FILE }
         set(value) { prefs.edit().putInt(KEY_LOG_SOURCE, value.ordinal).apply() }
 
     var logLocation: LogLocation
@@ -231,15 +230,15 @@ class Settings(private val context: Context) {
 
     /** Whether log capture should be active across restarts. Default: false (disabled). */
     var exporterCaptureEnabled: Boolean
-        get() = prefs.getBoolean(KEY_LOG_CAPTURE_ENABLED, false)
+        get() = prefs.getBoolean(KEY_LOG_CAPTURE_ENABLED, true)
         set(value) { prefs.edit().putBoolean(KEY_LOG_CAPTURE_ENABLED, value).apply() }
     val logLevel: Int get() = exporterLogLevel.logLevel
 
     var viewMode: ViewMode
         get() {
-            val stored = if (prefs.contains("view-mode")) prefs.getInt("view-mode", -1) else null
+            val stored = if (prefs.contains("view-mode")) prefs.getInt("view-mode", ViewMode.SURFACE.value) else ViewMode.SURFACE.value
             val value = com.andrerinas.openheadunit.view.ProjectionRendererPolicy.resolve(stored, Build.MODEL)
-            return ViewMode.fromInt(value) ?: ViewMode.TEXTURE
+            return ViewMode.fromInt(value) ?: ViewMode.SURFACE
         }
         set(viewMode) {
             prefs.edit().putInt("view-mode", viewMode.value).apply()
@@ -255,7 +254,7 @@ class Settings(private val context: Context) {
         }
 
     var dpiPixelDensity: Int
-        get() = prefs.getInt("dpi-pixel-density", 0) // Default 0 for Auto
+        get() = prefs.getInt("dpi-pixel-density", 175) // Default matched to Neta V head unit
         set(value) {
             prefs.edit().putInt("dpi-pixel-density", value).apply()
         }
@@ -279,7 +278,7 @@ class Settings(private val context: Context) {
         }
 
     var gestureHintShown: Boolean
-        get() = prefs.getBoolean("gesture_hint_shown", false)
+        get() = prefs.getBoolean("gesture_hint_shown", true)
         set(value) {
             prefs.edit().putBoolean("gesture_hint_shown", value).apply()
         }
@@ -366,8 +365,8 @@ class Settings(private val context: Context) {
 
     var softwareVideoDecoder: SoftwareVideoDecoder
         get() {
-            val value = prefs.getInt("software-video-decoder", SoftwareVideoDecoder.BUNDLED_FFMPEG.value)
-            return SoftwareVideoDecoder.fromInt(value) ?: SoftwareVideoDecoder.BUNDLED_FFMPEG
+            val value = prefs.getInt("software-video-decoder", SoftwareVideoDecoder.DEVICE_MEDIACODEC.value)
+            return SoftwareVideoDecoder.fromInt(value) ?: SoftwareVideoDecoder.DEVICE_MEDIACODEC
         }
         set(value) { prefs.edit().putInt("software-video-decoder", value.value).apply() }
 
@@ -601,7 +600,7 @@ class Settings(private val context: Context) {
         ConnectionKind.WIFI, ConnectionKind.NATIVE_AA -> setOf(ConnectionMode.WIFI)
         ConnectionKind.SELF_MODE -> setOf(ConnectionMode.SELF)
         ConnectionKind.ALL -> setOf(ConnectionMode.USB, ConnectionMode.WIFI)
-        ConnectionKind.UNSET -> emptySet()
+        ConnectionKind.UNSET -> setOf(ConnectionMode.WIFI, ConnectionMode.USB)
     }
 
     /** Whether USB-related settings should be shown (empty selection shows everything). */
@@ -1481,7 +1480,7 @@ class Settings(private val context: Context) {
 
     var appTheme: AppTheme
         get() {
-            val value = prefs.getInt("app-theme", 0)
+            val value = prefs.getInt("app-theme", 8)
             return AppTheme.fromInt(value) ?: AppTheme.AUTOMATIC
         }
         set(theme) {

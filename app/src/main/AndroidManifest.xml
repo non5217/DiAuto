@@ -14,6 +14,7 @@
         <package android:name="com.byd.amapservice" />
         <package android:name="com.example.amapservice" />
         <package android:name="com.ts.car.someip.service" />
+        <package android:name="com.ts.MainUI" />
         <package android:name="com.google.android.projection.gearhead" />
     </queries>
 
@@ -57,6 +58,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Optional, granted by the owner: follow the stock cluster screens (dashboard side map). -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -217,6 +219,19 @@
             </intent-filter>
         </service>
         <service android:name=".location.GpsLocationService" />
+
+        <service
+            android:name=".neta.NetaSocAccessibilityService"
+            android:exported="true"
+            android:label="@string/neta_soc_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/neta_soc_accessibility" />
+        </service>
 
         <!-- AndroidX MediaButtonReceiver: Routes MEDIA_BUTTON intents to AapService
              on Android 8+ where implicit broadcasts to manifest-registered receivers
